@@ -26,6 +26,7 @@ from src.utils.constants import (
     COLOR_TEXT_ACCENT,
     COLOR_TEXT_PRIMARY,
     COLOR_TEXT_SECONDARY,
+    COLOR_TEXT_WARNING,
     DIFFICULTY_CONFIG,
     FONT_SIZE_MEDIUM,
     FONT_SIZE_SMALL,
@@ -71,6 +72,8 @@ class GamePage:
         self.difficulty = difficulty
         self.session = Session(difficulty)
         self._paused = False
+        # True 时等待玩家按方向键后再开始移动
+        self._waitingForInput: bool = True
 
     def restart(self, difficulty: str | None = None) -> None:
         """重新开始游戏"""
@@ -78,6 +81,12 @@ class GamePage:
             self.difficulty = difficulty
         self.session = Session(self.difficulty)
         self._paused = False
+        self._waitingForInput = True
+
+    def resume(self) -> None:
+        """从暂停恢复，等待玩家按方向键后再继续移动"""
+        self._paused = False
+        self._waitingForInput = True
 
     def handleEvent(self, event: pygame.event.Event):
         """
@@ -91,13 +100,14 @@ class GamePage:
 
             direction = KEY_DIRECTION.get(event.key)
             if direction:
+                self._waitingForInput = False  # 有方向输入，解除等待
                 self.session.setDirection(direction)
 
         return False
 
     def update(self, dt: float):
         """推进游戏逻辑"""
-        if self._paused:
+        if self._paused or self._waitingForInput:
             return False
         self.session.update(dt)
         if not self.session.isAlive:
@@ -111,6 +121,8 @@ class GamePage:
         self._drawFood(surface)
         self._drawSnake(surface)
         self._drawHUD(surface)
+        if self._waitingForInput:
+            self._drawWaitingHint(surface)
 
     # ── 内部绘制方法 ──────────────────────────────────────────────────────────
 
@@ -165,6 +177,18 @@ class GamePage:
             pygame.draw.rect(
                 surface, COLOR_SNAKE_BORDER, inner, width=1, border_radius=3
             )
+
+    def _drawWaitingHint(self, surface: pygame.Surface) -> None:
+        """等待玩家输入时在游戏区中央显示提示"""
+        hintY = GRID_OFFSET_Y + GRID_PX_H // 2 - 12
+        Label.renderText(
+            surface,
+            "按 WASD / 方向键 开始",
+            (GRID_OFFSET_X + GRID_PX_W // 2, hintY),
+            fontSize=FONT_SIZE_SMALL,
+            color=COLOR_TEXT_WARNING,
+            anchor="center",
+        )
 
     def _drawHUD(self, surface: pygame.Surface) -> None:
         """绘制顶部信息栏"""
