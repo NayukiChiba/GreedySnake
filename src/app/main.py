@@ -115,6 +115,8 @@ class App:
         elif state == GameState.PAUSED:
             result = self._pausePage.handleEvent(event)
             if result == "resume":
+                # resume() 清除 _paused 并进入等待输入状态
+                self._gamePage.resume()
                 self._state = GameState.PLAYING
             elif result == "restart":
                 self._restartGame()
